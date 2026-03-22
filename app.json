@@ -1,0 +1,50 @@
+{
+  "name": "NF Commissioning Tool",
+  "description": "Verify BACnet points, run functional tests, and generate commissioning reports.",
+  "version": "1.0.0",
+  "hooks": [
+    {
+      "name": "Point Verification",
+      "file": "check.js",
+      "runMode": "manual",
+      "description": "Checks all bound points for staleness, range violations, and stuck values.",
+      "schedule": "*/15 * * * *"
+    },
+    {
+      "name": "Functional Test",
+      "file": "functional-test.js",
+      "runMode": "manual",
+      "description": "Writes a test value to each writable point and confirms the system responds correctly."
+    }
+  ],
+  "ui": {
+    "page": "static/index.html",
+    "label": "Commissioning"
+  },
+  "config": [
+    {
+      "key": "siteName",
+      "label": "Site Name",
+      "type": "string",
+      "default": "My Building"
+    },
+    {
+      "key": "techName",
+      "label": "Commissioning Technician",
+      "type": "string",
+      "default": ""
+    },
+    {
+      "key": "staleThresholdMinutes",
+      "label": "Stale Data Threshold (minutes)",
+      "type": "number",
+      "default": 5
+    },
+    {
+      "key": "enableScheduledChecks",
+      "label": "Run checks on a schedule (every 15 min)",
+      "type": "boolean",
+      "default": false
+    }
+  ]
+}

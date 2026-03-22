@@ -1,0 +1,9 @@
+{
+  "name": "nf-commissioning-tool",
+  "version": "1.0.0",
+  "description": "BACnet commissioning tool for Normal Framework — verifies points, runs functional tests, generates reports.",
+  "main": "check.js",
+  "dependencies": {
+    "@normalframework/applications-sdk": "latest"
+  }
+}

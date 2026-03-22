@@ -1,0 +1,449 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>NF Commissioning Tool</title>
+<style>
+  :root {
+    --pass:   #22c55e;
+    --warn:   #f59e0b;
+    --fail:   #ef4444;
+    --skip:   #94a3b8;
+    --bg:     #0f172a;
+    --card:   #1e293b;
+    --border: #334155;
+    --text:   #e2e8f0;
+    --muted:  #94a3b8;
+    --purple: #7c3aed;
+    --purple-light: #a78bfa;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    padding: 24px;
+  }
+
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 24px;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+
+  .logo { font-size: 20px; font-weight: 700; color: var(--purple-light); }
+  .subtitle { font-size: 13px; color: var(--muted); margin-top: 2px; }
+
+  .btn {
+    padding: 8px 18px;
+    border-radius: 6px;
+    border: none;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: opacity 0.15s;
+  }
+  .btn:hover { opacity: 0.85; }
+  .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+  .btn-primary  { background: var(--purple); color: #fff; }
+  .btn-secondary { background: var(--card); color: var(--text); border: 1px solid var(--border); }
+  .btn-danger   { background: #7f1d1d; color: #fca5a5; border: 1px solid #991b1b; }
+
+  .actions { display: flex; gap: 10px; flex-wrap: wrap; }
+
+  /* Summary cards */
+  .summary-row {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+    gap: 12px;
+    margin-bottom: 24px;
+  }
+
+  .stat-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 16px;
+    text-align: center;
+  }
+  .stat-card .num { font-size: 32px; font-weight: 800; line-height: 1; }
+  .stat-card .lbl { font-size: 12px; color: var(--muted); margin-top: 4px; text-transform: uppercase; letter-spacing: 0.05em; }
+  .stat-card.pass .num { color: var(--pass); }
+  .stat-card.warn .num { color: var(--warn); }
+  .stat-card.fail .num { color: var(--fail); }
+  .stat-card.total .num { color: var(--purple-light); }
+
+  .run-time { font-size: 12px; color: var(--muted); margin-bottom: 20px; }
+
+  /* Tabs */
+  .tabs { display: flex; gap: 0; margin-bottom: 20px; border-bottom: 1px solid var(--border); }
+  .tab {
+    padding: 10px 20px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    color: var(--muted);
+    border-bottom: 2px solid transparent;
+    margin-bottom: -1px;
+    transition: color 0.15s;
+  }
+  .tab.active { color: var(--purple-light); border-bottom-color: var(--purple-light); }
+  .tab-pane { display: none; }
+  .tab-pane.active { display: block; }
+
+  /* Filter bar */
+  .filter-bar { display: flex; gap: 8px; margin-bottom: 14px; flex-wrap: wrap; align-items: center; }
+  .filter-bar input {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 6px 12px;
+    color: var(--text);
+    font-size: 13px;
+    width: 220px;
+  }
+  .filter-btn {
+    padding: 6px 14px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: var(--card);
+    color: var(--muted);
+    font-size: 12px;
+    cursor: pointer;
+    font-weight: 600;
+  }
+  .filter-btn.active { color: var(--text); border-color: var(--purple-light); }
+
+  /* Point table */
+  .point-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .point-table th {
+    text-align: left;
+    padding: 8px 12px;
+    color: var(--muted);
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    border-bottom: 1px solid var(--border);
+  }
+  .point-table td { padding: 10px 12px; border-bottom: 1px solid var(--border); }
+  .point-table tr:hover td { background: rgba(255,255,255,0.02); }
+
+  .badge {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 20px;
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+  .badge-PASS  { background: rgba(34,197,94,0.15);  color: var(--pass); }
+  .badge-WARN  { background: rgba(245,158,11,0.15); color: var(--warn); }
+  .badge-FAIL  { background: rgba(239,68,68,0.15);  color: var(--fail); }
+  .badge-SKIP  { background: rgba(148,163,184,0.1); color: var(--skip); }
+  .badge-ERROR { background: rgba(239,68,68,0.15);  color: var(--fail); }
+
+  .issues { color: var(--muted); font-size: 12px; }
+  .issues.bad { color: var(--warn); }
+
+  /* Functional test results */
+  .ft-row { display: flex; align-items: center; gap: 16px; padding: 12px 0; border-bottom: 1px solid var(--border); }
+  .ft-name { font-weight: 600; flex: 1; }
+  .ft-detail { font-size: 12px; color: var(--muted); }
+
+  /* Loading state */
+  .loading { color: var(--muted); padding: 40px; text-align: center; font-size: 14px; }
+  .spinner {
+    display: inline-block;
+    width: 18px; height: 18px;
+    border: 2px solid var(--border);
+    border-top-color: var(--purple-light);
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+    margin-right: 8px;
+    vertical-align: middle;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .empty { color: var(--muted); padding: 40px; text-align: center; font-size: 14px; }
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <div class="logo">⚙ Commissioning Tool</div>
+    <div class="subtitle" id="site-name">Normal Framework · Loading...</div>
+  </div>
+  <div class="actions">
+    <button class="btn btn-secondary" onclick="refreshData()">↻ Refresh</button>
+    <button class="btn btn-primary"   id="btn-check" onclick="runCheck()">▶ Run Point Check</button>
+    <button class="btn btn-danger"    id="btn-ft" onclick="runFunctionalTest()">⚡ Functional Test</button>
+  </div>
+</header>
+
+<!-- Summary cards -->
+<div class="summary-row">
+  <div class="stat-card total"><div class="num" id="s-total">—</div><div class="lbl">Points</div></div>
+  <div class="stat-card pass"> <div class="num" id="s-pass">—</div> <div class="lbl">Pass</div></div>
+  <div class="stat-card warn"> <div class="num" id="s-warn">—</div> <div class="lbl">Warn</div></div>
+  <div class="stat-card fail"> <div class="num" id="s-fail">—</div> <div class="lbl">Fail</div></div>
+</div>
+<div class="run-time" id="run-time">No check run yet — click "Run Point Check" to start.</div>
+
+<!-- Tabs -->
+<div class="tabs">
+  <div class="tab active" onclick="switchTab('points')">Point Verification</div>
+  <div class="tab" onclick="switchTab('functional')">Functional Tests</div>
+  <div class="tab" onclick="switchTab('history')">History</div>
+</div>
+
+<!-- Point Verification tab -->
+<div class="tab-pane active" id="tab-points">
+  <div class="filter-bar">
+    <input type="text" id="search" placeholder="Search points..." oninput="renderPoints()" />
+    <button class="filter-btn active" id="f-all"  onclick="setFilter('all')">All</button>
+    <button class="filter-btn" id="f-fail" onclick="setFilter('FAIL')">Fail</button>
+    <button class="filter-btn" id="f-warn" onclick="setFilter('WARN')">Warn</button>
+    <button class="filter-btn" id="f-pass" onclick="setFilter('PASS')">Pass</button>
+  </div>
+  <div id="points-container">
+    <div class="empty">Run a point check to see results.</div>
+  </div>
+</div>
+
+<!-- Functional Test tab -->
+<div class="tab-pane" id="tab-functional">
+  <div id="ft-container">
+    <div class="empty">Run a functional test to see results.</div>
+  </div>
+</div>
+
+<!-- History tab -->
+<div class="tab-pane" id="tab-history">
+  <div id="history-container">
+    <div class="empty">No history yet.</div>
+  </div>
+</div>
+
+<script>
+// ─── State ────────────────────────────────────────────────────────────────────
+let allResults = [];
+let ftResults  = [];
+let history    = [];
+let activeFilter = "all";
+let running = false;
+
+// ─── NF API helpers ───────────────────────────────────────────────────────────
+// When embedded in NF, relative /api calls are proxied automatically.
+
+async function nfGet(path) {
+  const r = await fetch(path);
+  if (!r.ok) throw new Error(`GET ${path} → ${r.status}`);
+  return r.json();
+}
+
+async function nfPost(path, body) {
+  const r = await fetch(path, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  if (!r.ok) throw new Error(`POST ${path} → ${r.status}`);
+  return r.json();
+}
+
+// ─── Load results from NF global variables ────────────────────────────────────
+async function refreshData() {
+  try {
+    const vars = await nfGet("/api/v2/app/variables/global");
+    allResults = vars.commResults  || [];
+    ftResults  = vars.functionalTestResults || [];
+    history    = vars.commHistory  || [];
+
+    const summary = vars.commSummary || {};
+    document.getElementById("s-total").textContent = summary.total ?? allResults.length;
+    document.getElementById("s-pass").textContent  = summary.pass  ?? "—";
+    document.getElementById("s-warn").textContent  = summary.warn  ?? "—";
+    document.getElementById("s-fail").textContent  = summary.fail  ?? "—";
+
+    if (summary.runAt) {
+      document.getElementById("run-time").textContent =
+        "Last check: " + new Date(summary.runAt).toLocaleString();
+    }
+
+    // Site name from config
+    try {
+      const cfg = await nfGet("/api/v2/app/config");
+      document.getElementById("site-name").textContent =
+        (cfg.siteName || "My Building") + " · " + (cfg.techName || "");
+    } catch {}
+
+    renderPoints();
+    renderFunctionalTests();
+    renderHistory();
+  } catch (err) {
+    console.error("Failed to load data:", err);
+  }
+}
+
+// ─── Trigger hooks ────────────────────────────────────────────────────────────
+async function runCheck() {
+  if (running) return;
+  running = true;
+  const btn = document.getElementById("btn-check");
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span> Running...';
+
+  try {
+    await nfPost("/api/v2/hook/invoke", { hookName: "Point Verification" });
+    await new Promise(r => setTimeout(r, 2000));
+    await refreshData();
+  } catch (err) {
+    alert("Error running check: " + err.message);
+  } finally {
+    running = false;
+    btn.disabled = false;
+    btn.textContent = "▶ Run Point Check";
+  }
+}
+
+async function runFunctionalTest() {
+  if (running) return;
+  if (!confirm("This will write test values to all writable points and restore them.\n\nProceed?")) return;
+  running = true;
+  const btn = document.getElementById("btn-ft");
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span> Testing...';
+
+  try {
+    await nfPost("/api/v2/hook/invoke", { hookName: "Functional Test" });
+    await new Promise(r => setTimeout(r, 8000)); // wait for writes + readbacks
+    await refreshData();
+    switchTab("functional");
+  } catch (err) {
+    alert("Error running functional test: " + err.message);
+  } finally {
+    running = false;
+    btn.disabled = false;
+    btn.textContent = "⚡ Functional Test";
+  }
+}
+
+// ─── Render ───────────────────────────────────────────────────────────────────
+function setFilter(f) {
+  activeFilter = f;
+  ["all","fail","warn","pass"].forEach(k => {
+    document.getElementById("f-" + k).classList.toggle("active", k === f);
+  });
+  renderPoints();
+}
+
+function renderPoints() {
+  const search = document.getElementById("search").value.toLowerCase();
+  const filtered = allResults.filter(r => {
+    const matchFilter = activeFilter === "all" || r.status === activeFilter.toUpperCase();
+    const matchSearch = !search || r.name.toLowerCase().includes(search);
+    return matchFilter && matchSearch;
+  });
+
+  const container = document.getElementById("points-container");
+  if (!filtered.length) {
+    container.innerHTML = '<div class="empty">No points match the current filter.</div>';
+    return;
+  }
+
+  container.innerHTML = `
+    <table class="point-table">
+      <thead>
+        <tr>
+          <th>Status</th>
+          <th>Point Name</th>
+          <th>Value</th>
+          <th>Units</th>
+          <th>Issues</th>
+          <th>Timestamp</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${filtered.map(r => `
+          <tr>
+            <td><span class="badge badge-${r.status}">${r.status}</span></td>
+            <td>${esc(r.name)}</td>
+            <td>${r.value !== null && r.value !== undefined ? (typeof r.value === "number" ? r.value.toFixed(2) : r.value) : "—"}</td>
+            <td style="color:var(--muted)">${esc(r.units)}</td>
+            <td class="issues ${r.status !== 'PASS' ? 'bad' : ''}">${r.issues.join("; ")}</td>
+            <td style="color:var(--muted);font-size:11px">${r.timestamp ? new Date(r.timestamp).toLocaleTimeString() : "—"}</td>
+          </tr>
+        `).join("")}
+      </tbody>
+    </table>
+  `;
+}
+
+function renderFunctionalTests() {
+  const c = document.getElementById("ft-container");
+  if (!ftResults.length) {
+    c.innerHTML = '<div class="empty">No functional test results yet.</div>';
+    return;
+  }
+  c.innerHTML = ftResults.map(r => `
+    <div class="ft-row">
+      <span class="badge badge-${r.status}">${r.status}</span>
+      <span class="ft-name">${esc(r.name)}</span>
+      <span class="ft-detail">${esc(r.note || "")}</span>
+    </div>
+  `).join("");
+}
+
+function renderHistory() {
+  const c = document.getElementById("history-container");
+  if (!history.length) {
+    c.innerHTML = '<div class="empty">No history yet.</div>';
+    return;
+  }
+  c.innerHTML = `
+    <table class="point-table">
+      <thead><tr><th>Run At</th><th>Total</th><th>Pass</th><th>Warn</th><th>Fail</th></tr></thead>
+      <tbody>
+        ${[...history].reverse().map(h => `
+          <tr>
+            <td style="font-size:12px;color:var(--muted)">${new Date(h.runAt).toLocaleString()}</td>
+            <td>${h.total}</td>
+            <td style="color:var(--pass)">${h.pass}</td>
+            <td style="color:var(--warn)">${h.warn}</td>
+            <td style="color:var(--fail)">${h.fail}</td>
+          </tr>
+        `).join("")}
+      </tbody>
+    </table>
+  `;
+}
+
+function switchTab(name) {
+  document.querySelectorAll(".tab").forEach((t, i) => {
+    const names = ["points","functional","history"];
+    t.classList.toggle("active", names[i] === name);
+  });
+  document.querySelectorAll(".tab-pane").forEach(p => {
+    p.classList.toggle("active", p.id === "tab-" + name);
+  });
+}
+
+function esc(s) {
+  return String(s || "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+}
+
+// ─── Boot ─────────────────────────────────────────────────────────────────────
+refreshData();
+setInterval(refreshData, 30000); // auto-refresh every 30s
+</script>
+</body>
+</html>
